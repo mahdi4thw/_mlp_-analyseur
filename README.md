@@ -9,5 +9,3 @@ Ce dépôt contient un projet HTML/JS (historique) nommé `mlp__.html`.
 1. Ouvrir `mlp__.html` dans un éditeur ou un navigateur.
 2. Modifier selon les besoins.
 
-## A propos
-Ajouté par GitHub Copilot sur demande de l’utilisateur.
