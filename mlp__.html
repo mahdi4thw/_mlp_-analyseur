@@ -1,0 +1,1014 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MLP Analyseur</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Syne:wght@700;800&display=swap');
+
+:root {
+  --bg:#f8f9fa; --sur:#ffffff; --sur2:#f1f3f4; --brd:#e0e0e0;
+  --acc:#7c3aed; --grn:#06d6a0; --red:#f72585; --blu:#4cc9f0;
+  --ylw:#f59e0b; --txt:#212529; --mut:#6c757d;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'JetBrains Mono',monospace;background:var(--bg);color:var(--txt);min-height:100vh}
+body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(#d0d0d0 1px,transparent 1px),linear-gradient(90deg,#d0d0d0 1px,transparent 1px);background-size:36px 36px;opacity:.1;pointer-events:none;z-index:0}
+.wrap{position:relative;z-index:1;max-width:1500px;margin:0 auto;padding:20px}
+
+/* HEADER */
+header{display:flex;align-items:center;gap:16px;margin-bottom:24px;padding-bottom:18px;border-bottom:1px solid var(--brd)}
+.hico{width:48px;height:48px;background:linear-gradient(135deg,var(--acc),var(--red));border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0}
+h1{font-family:'Syne',sans-serif;font-size:26px;font-weight:800}
+h1 span{color:var(--acc)}
+.sub{color:var(--mut);font-size:11px;margin-top:3px}
+
+/* CONTROLS */
+.ctrls{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-bottom:20px}
+.card{background:var(--sur);border:1px solid var(--brd);border-radius:12px;padding:14px}
+.card h3{font-family:'Syne',sans-serif;font-size:10px;text-transform:uppercase;letter-spacing:2px;color:var(--mut);margin-bottom:10px}
+.pr{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.pr label{font-size:11px}
+input[type=number]{background:var(--sur2);border:1px solid var(--brd);color:var(--txt);font-family:'JetBrains Mono',monospace;font-size:11px;padding:5px 8px;border-radius:6px;outline:none;width:72px}
+input[type=number]:focus{border-color:var(--acc)}
+select{background:var(--sur2);border:1px solid var(--brd);color:var(--txt);font-family:'JetBrains Mono',monospace;font-size:11px;padding:5px 8px;border-radius:6px;outline:none;cursor:pointer}
+
+/* BUTTONS */
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px}
+button{font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700;border:none;border-radius:8px;padding:9px 18px;cursor:pointer;transition:all .2s;letter-spacing:.5px}
+.b-init{background:linear-gradient(135deg,var(--acc),#5b21b6);color:#fff}
+.b-fwd {background:linear-gradient(135deg,#0891b2,#0e7490);color:#fff}
+.b-bwd {background:linear-gradient(135deg,#db2777,#9d174d);color:#fff}
+.b-both{background:linear-gradient(135deg,var(--acc),var(--red));color:#fff}
+.b-rst {background:var(--sur2);color:var(--mut);border:1px solid var(--brd)}
+button:hover:not(.b-rst){transform:translateY(-2px);filter:brightness(1.1)}
+.b-rst:hover{color:var(--txt)}
+
+/* STATS */
+.stats{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:20px}
+.sp{background:var(--sur);border:1px solid var(--brd);border-radius:8px;padding:7px 14px;font-size:11px}
+.sp span{color:var(--blu);font-weight:700;font-size:13px}
+
+/* GRID */
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:18px}
+.fw{grid-column:1/-1}
+
+/* PANEL */
+.panel{background:var(--sur);border:1px solid var(--brd);border-radius:12px;overflow:hidden}
+.ph{padding:12px 16px;border-bottom:1px solid var(--brd);display:flex;align-items:center;gap:10px}
+.ph h2{font-family:'Syne',sans-serif;font-size:13px;font-weight:700}
+.bdg{font-size:10px;padding:3px 8px;border-radius:20px;background:var(--sur2);color:var(--mut);border:1px solid var(--brd)}
+.bdg-f{background:rgba(6,182,212,.12);color:var(--blu);border-color:rgba(6,182,212,.3)}
+.bdg-b{background:rgba(247,37,133,.12);color:var(--red);border-color:rgba(247,37,133,.3)}
+.pb{padding:14px}
+
+/* NETWORK CANVAS */
+#netCanvas{width:100%;border-radius:8px;display:block}
+
+/* STEPS */
+.sb{background:var(--sur2);border:1px solid var(--brd);border-radius:9px;margin-bottom:10px;overflow:hidden;animation:si .3s ease}
+@keyframes si{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+.sh{padding:10px 13px;display:flex;align-items:center;gap:9px;cursor:pointer;user-select:none}
+.sh:hover{background:rgba(255,255,255,.03)}
+.sn{width:26px;height:26px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;flex-shrink:0}
+.st{font-size:12px;font-weight:600;flex:1}
+.sa{color:var(--mut);font-size:11px;transition:transform .2s}
+.sa.open{transform:rotate(90deg)}
+.sc{padding:0 13px 13px;display:none}
+.sc.open{display:block}
+
+/* MATH BLOCK */
+.mb{background:var(--bg);border:1px solid var(--brd);border-radius:8px;padding:13px;margin-top:8px;font-size:11px;line-height:2.1;white-space:pre-wrap;overflow-x:auto}
+.f {color:var(--blu);font-weight:700}
+.v {color:var(--grn)}
+.lb{color:var(--mut)}
+.hi{color:var(--red);font-weight:700}
+.ok{color:var(--grn);font-weight:700}
+.er{color:var(--red);font-weight:700}
+.gr{color:var(--ylw);font-weight:600}
+.up{color:#a78bfa;font-weight:700}
+
+/* RESULTS */
+.rt{width:100%;border-collapse:collapse;font-size:11px}
+.rt th{padding:7px 10px;text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:1px;color:var(--mut);border-bottom:1px solid var(--brd)}
+.rt td{padding:7px 10px;border-bottom:1px solid rgba(37,37,53,.6)}
+.rt tr:last-child td{border:none}
+.tag{display:inline-block;padding:2px 7px;border-radius:4px;font-size:10px;font-weight:600}
+.tok{background:rgba(6,214,160,.15);color:var(--grn)}
+.ter{background:rgba(247,37,133,.15);color:var(--red)}
+
+/* WEIGHT TABLE */
+.wt{display:flex;gap:12px;flex-wrap:wrap}
+.wb{background:var(--bg);border:1px solid var(--brd);border-radius:8px;padding:10px 13px}
+.wl{font-size:10px;color:var(--mut);margin-bottom:6px}
+.wr{display:flex;gap:8px;margin-bottom:2px}
+.wc{min-width:72px;text-align:right;font-size:11px;padding:2px 4px;border-radius:3px}
+.pos{color:var(--grn)}.neg{color:var(--red)}
+
+::-webkit-scrollbar{width:5px}
+::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:#ccc;border-radius:3px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="hico">🧠</div>
+  <div>
+    <h1>MLP <span>Analyseur</span></h1>
+    <div class="sub">MLP Analyzer_BY MAHDII</div>
+  </div>
+</header>
+
+<!-- Controls -->
+<div class="ctrls">
+
+  <!-- Entrées -->
+  <div class="card">
+    <h3>Entrée x & Cible y</h3>
+    <div class="pr"><label>x₁</label><input type="number" id="x1" value="2" step="0.1"></div>
+    <div class="pr"><label>x₂</label><input type="number" id="x2" value="-1" step="0.1"></div>
+    <div class="pr"><label>y (cible)</label><input type="number" id="yt" value="1" step="0.1"></div>
+  </div>
+
+  <!-- Poids couche 1 -->
+  <div class="card">
+    <h3>Poids W¹ (entrée → cachée 1)</h3>
+    <div class="pr"><label>w¹₁₁ (x₁→h₁)</label><input type="number" id="w111" value="0.5" step="0.1"></div>
+    <div class="pr"><label>w¹₁₂ (x₁→h₂)</label><input type="number" id="w112" value="-1" step="0.1"></div>
+    <div class="pr"><label>w¹₂₁ (x₂→h₁)</label><input type="number" id="w121" value="1.5" step="0.1"></div>
+    <div class="pr"><label>w¹₂₂ (x₂→h₂)</label><input type="number" id="w122" value="-2" step="0.1"></div>
+  </div>
+
+  <!-- Poids couche 2 -->
+  <div class="card">
+    <h3>Poids W² (cachée 1 → cachée 2)</h3>
+    <div class="pr"><label>w²₁₁ (h₁→g₁)</label><input type="number" id="w211" value="1" step="0.1"></div>
+    <div class="pr"><label>w²₁₂ (h₁→g₂)</label><input type="number" id="w212" value="-1" step="0.1"></div>
+    <div class="pr"><label>w²₂₁ (h₂→g₁)</label><input type="number" id="w221" value="3" step="0.1"></div>
+    <div class="pr"><label>w²₂₂ (h₂→g₂)</label><input type="number" id="w222" value="-4" step="0.1"></div>
+  </div>
+
+  <!-- Poids couche sortie + params -->
+  <div class="card">
+    <h3>Poids W³ (cachée 2 → sortie) & Params</h3>
+    <div class="pr"><label>w³₁ (g₁→ŷ)</label><input type="number" id="w31" value="1" step="0.1"></div>
+    <div class="pr"><label>w³₂ (g₂→ŷ)</label><input type="number" id="w32" value="-3" step="0.1"></div>
+    <div class="pr"><label>Activation</label>
+      <select id="actFn">
+        <option value="sigmoid">Sigmoid</option>
+        <option value="tanh">Tanh</option>
+        <option value="relu">ReLU</option>
+      </select>
+    </div>
+    <div class="pr"><label>η (learning rate)</label><input type="number" id="lr" value="0.1" step="0.01"></div>
+  </div>
+
+</div>
+
+<!-- Buttons -->
+<div class="btns">
+  <button class="b-fwd"  onclick="runForward()">▶ Forward Pass</button>
+  <button class="b-bwd"  onclick="runBackward()">◀ Backpropagation</button>
+  <button class="b-both" onclick="runBoth()">⟳ Forward + Backward</button>
+  <button class="b-rst"  onclick="resetAll()">↺ Réinitialiser</button>
+</div>
+
+<!-- Stats -->
+<div class="stats" id="statsRow" style="display:none">
+  <div class="sp">Perte MSE: <span id="stL">—</span></div>
+  <div class="sp">Sortie ŷ: <span id="stY">—</span></div>
+  <div class="sp">Erreur (y−ŷ): <span id="stE">—</span></div>
+  <div class="sp">η: <span id="stLR">—</span></div>
+</div>
+
+<!-- Grid -->
+<div class="grid">
+
+  <!-- Network canvas -->
+  <div class="panel">
+    <div class="ph"><h2>Schéma du Réseau</h2><span class="bdg">2→2→2→1</span></div>
+    <div class="pb"><canvas id="netCanvas" width="560" height="320"></canvas></div>
+  </div>
+
+  <!-- Results -->
+  <div class="panel">
+    <div class="ph"><h2>Résultats</h2><span class="bdg">Forward Pass</span></div>
+    <div class="pb"><div id="resultsDiv"><p style="color:var(--mut);font-size:11px">Lancez Forward Pass.</p></div></div>
+  </div>
+
+  <!-- Forward steps -->
+  <div class="panel fw">
+    <div class="ph"><h2>Forward Pass — Calculs Détaillés</h2><span class="bdg bdg-f">→ Propagation avant</span></div>
+    <div class="pb"><div id="fwdDiv"><p style="color:var(--mut);font-size:11px">Cliquez sur "Forward Pass".</p></div></div>
+  </div>
+
+  <!-- Backward steps -->
+  <div class="panel fw">
+    <div class="ph"><h2>Backpropagation — Calculs Complets</h2><span class="bdg bdg-b">← Règle de la chaîne · Gradients · Mise à jour</span></div>
+    <div class="pb"><div id="bwdDiv"><p style="color:var(--mut);font-size:11px">Cliquez sur "Backpropagation" après Forward Pass.</p></div></div>
+  </div>
+
+  <!-- Weights before/after -->
+  <div class="panel fw">
+    <div class="ph"><h2>Poids — Avant &amp; Après mise à jour</h2><span class="bdg">Δ = variation</span></div>
+    <div class="pb"><div id="wDiv"><p style="color:var(--mut);font-size:11px">Lancez un cycle complet.</p></div></div>
+  </div>
+
+  <!-- Graphique -->
+  <div class="panel">
+    <div class="ph">
+      <h2>Graphique</h2>
+    </div>
+    <div class="pb">
+      <canvas id="graphCanvas" width="500" height="300"></canvas>
+    </div>
+  </div>
+
+  <!-- Frontière de décision -->
+  <div class="panel">
+    <div class="ph">
+      <h2>Frontière de décision</h2>
+    </div>
+    <div class="pb">
+      <canvas id="decisionCanvas" width="500" height="400"></canvas>
+    </div>
+  </div>
+
+</div>
+</div><!-- /wrap -->
+
+<script>
+// ==========================================
+// HELPERS
+// ==========================================
+const g = id => parseFloat(document.getElementById(id).value);
+const N = (v,d=6) => typeof v==='number'? v.toFixed(d) : String(v);
+const S = (v,d=6) => typeof v==='number'? (v>=0?'+':'')+v.toFixed(d) : String(v);
+const cc = v => v>=0?'pos':'neg';
+
+function sigmoid(z){ return 1/(1+Math.exp(-z)); }
+function sigmoidD(a){ return a*(1-a); }
+function tanh_(z){ return Math.tanh(z); }
+function tanhD(a){ return 1-a*a; }
+function relu(z){ return Math.max(0,z); }
+function reluD(a){ return a>0?1:0; }
+
+// ==========================================
+// GRAPH FUNCTION
+// ==========================================
+function drawGraph() {
+  const canvas = document.getElementById("graphCanvas");
+  const ctx = canvas.getContext("2d");
+
+  ctx.clearRect(0,0,500,300);
+
+  // dataset simple
+  const data = [
+    [0,0],[0,1],[1,0],[1,1]
+  ];
+  const labels = [0,1,1,0];
+
+  data.forEach((x,i)=>{
+    let s = forward({
+      ...state.w,
+      x:x,
+      y:labels[i]
+    });
+
+    let pred = s.yhat > 0.5 ? 1 : 0;
+    let correct = pred === labels[i];
+
+    ctx.beginPath();
+    ctx.arc(x[0]*200+50, 250-x[1]*200, 8, 0, Math.PI*2);
+    ctx.fillStyle = correct ? "green" : "red";
+    ctx.fill();
+  });
+}
+
+// ==========================================
+// DECISION BOUNDARY FUNCTION
+// ==========================================
+function drawDecisionBoundary() {
+  if(!state) return;
+
+  const canvas = document.getElementById("decisionCanvas");
+  const ctx = canvas.getContext("2d");
+
+  const w = state.w;
+  const step = 0.02;
+
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+
+  // axes
+  ctx.strokeStyle = "#999";
+  ctx.beginPath();
+  ctx.moveTo(0, canvas.height/2);
+  ctx.lineTo(canvas.width, canvas.height/2);
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(canvas.width/2, 0);
+  ctx.lineTo(canvas.width/2, canvas.height);
+  ctx.stroke();
+
+  // parcourir espace
+  for(let x1=-1; x1<=2; x1+=step){
+    for(let x2=-1; x2<=2; x2+=step){
+
+      let s = forward({
+        ...w,
+        x:[x1,x2],
+        y:0
+      });
+
+      let pred = s.yhat > 0.5 ? 1 : 0;
+
+      ctx.fillStyle = pred === 1 ? "#f7258555" : "#4cc9f055";
+
+      let px = (x1+1)/3 * canvas.width;
+      let py = canvas.height - ((x2+1)/3 * canvas.height);
+
+      ctx.fillRect(px, py, 6, 6);
+    }
+  }
+
+  // afficher points dataset XOR
+  const data = [[0,0],[0,1],[1,0],[1,1]];
+  const labels = [0,1,1,0];
+
+  data.forEach((p,i)=>{
+    let s = forward({...w, x:p, y:labels[i]});
+    let pred = s.yhat > 0.5 ? 1 : 0;
+    let correct = pred === labels[i];
+
+    let px = (p[0]+1)/3 * canvas.width;
+    let py = canvas.height - ((p[1]+1)/3 * canvas.height);
+
+    ctx.beginPath();
+    ctx.arc(px, py, 6, 0, Math.PI*2);
+    ctx.fillStyle = correct ? "green" : "red";
+    ctx.fill();
+  });
+}
+
+// ==========================================
+// STATE
+// ==========================================
+let state = null;  // stores forward pass results
+let wSnap = null;  // weight snapshot before backward
+
+// ==========================================
+// READ WEIGHTS FROM UI
+// ==========================================
+function readWeights(){
+  return {
+    W1: [[g('w111'),g('w112')],[g('w121'),g('w122')]],  // [in_idx][out_idx]
+    W2: [[g('w211'),g('w212')],[g('w221'),g('w222')]],
+    W3: [g('w31'),g('w32')],
+    act: document.getElementById('actFn').value,
+    lr:  g('lr'),
+    x:   [g('x1'),g('x2')],
+    y:   g('yt')
+  };
+}
+
+function actFn(z, type){
+  if(type==='tanh') return tanh_(z);
+  if(type==='relu') return relu(z);
+  return sigmoid(z);
+}
+function actDeriv(a, type){
+  if(type==='tanh') return tanhD(a);
+  if(type==='relu') return reluD(a);
+  return sigmoidD(a);
+}
+function actFormula(type){
+  if(type==='tanh') return "tanh(z)=(eᶻ−e⁻ᶻ)/(eᶻ+e⁻ᶻ)   dérivée: 1−a²";
+  if(type==='relu') return "ReLU(z)=max(0,z)              dérivée: 1 si z>0, sinon 0";
+  return "σ(z)=1/(1+e⁻ᶻ)                  dérivée: a·(1−a)";
+}
+
+// ==========================================
+// FORWARD PASS
+// ==========================================
+function forward(w){
+  const {W1,W2,W3,act,x,y} = w;
+
+  // Layer 1: z1[j] = Σᵢ x[i]*W1[i][j]
+  const z1 = [0,1].map(j => x[0]*W1[0][j] + x[1]*W1[1][j]);
+  const a1 = z1.map(z => actFn(z, act));
+
+  // Layer 2: z2[j] = Σᵢ a1[i]*W2[i][j]
+  const z2 = [0,1].map(j => a1[0]*W2[0][j] + a1[1]*W2[1][j]);
+  const a2 = z2.map(z => actFn(z, act));
+
+  // Output: z3 = Σᵢ a2[i]*W3[i]
+  const z3 = a2[0]*W3[0] + a2[1]*W3[1];
+  const yhat = sigmoid(z3);  // sigmoid output always for binary
+
+  const loss = 0.5 * Math.pow(y - yhat, 2);  // ½(y-ŷ)²
+
+  return {x, y, z1, a1, z2, a2, z3, yhat, loss, w};
+}
+
+// ==========================================
+// RUN FORWARD
+// ==========================================
+function runForward(){
+  const w = readWeights();
+  state = forward(w);
+  document.getElementById('statsRow').style.display='flex';
+  document.getElementById('stL').textContent  = N(state.loss);
+  document.getElementById('stY').textContent  = N(state.yhat);
+  document.getElementById('stE').textContent  = N(state.y - state.yhat);
+  document.getElementById('stLR').textContent = N(state.w.lr);
+  renderForward(state);
+  renderResults(state);
+  drawNetwork(state);
+  drawGraph();
+  drawDecisionBoundary();
+}
+
+// ==========================================
+// RUN BACKWARD
+// ==========================================
+function runBackward(){
+  if(!state){ alert('Lancez d\'abord le Forward Pass !'); return; }
+  // snapshot weights
+  const w = state.w;
+  wSnap = {
+    W1: w.W1.map(r=>[...r]),
+    W2: w.W2.map(r=>[...r]),
+    W3: [...w.W3]
+  };
+  const bwd = backward(state);
+  renderBackward(state, bwd);
+  renderWeightsTable(w, wSnap, bwd);
+  // apply updates
+  applyUpdates(w, bwd);
+  // refresh display weight inputs
+  document.getElementById('w111').value = w.W1[0][0];
+  document.getElementById('w112').value = w.W1[0][1];
+  document.getElementById('w121').value = w.W1[1][0];
+  document.getElementById('w122').value = w.W1[1][1];
+  document.getElementById('w211').value = w.W2[0][0];
+  document.getElementById('w212').value = w.W2[0][1];
+  document.getElementById('w221').value = w.W2[1][0];
+  document.getElementById('w222').value = w.W2[1][1];
+  document.getElementById('w31').value  = w.W3[0];
+  document.getElementById('w32').value  = w.W3[1];
+  drawNetwork(state, bwd);
+}
+
+function runBoth(){ runForward(); runBackward(); }
+
+// ==========================================
+// BACKWARD COMPUTATION
+// ==========================================
+function backward(s){
+  const {x,y,z1,a1,z2,a2,z3,yhat,w} = s;
+  const {W1,W2,W3,act,lr} = w;
+
+  // === COUCHE SORTIE (sigmoid fixe) ===
+  // L = ½(y-ŷ)²  →  ∂L/∂ŷ = -(y-ŷ) = ŷ-y
+  const dL_dyhat = yhat - y;
+  // ∂ŷ/∂z3 = σ'(z3) = ŷ(1-ŷ)
+  const sig_z3 = yhat*(1-yhat);
+  // δ₃ = ∂L/∂z3
+  const delta3 = dL_dyhat * sig_z3;
+
+  // ∂L/∂W3[k] = a2[k] * δ₃
+  const dW3 = a2.map(ak => ak * delta3);
+  // ∂L/∂a2[k] = W3[k] * δ₃
+  const dL_da2 = W3.map(wk => wk * delta3);
+
+  // === COUCHE 2 ===
+  // δ₂[k] = ∂L/∂z2[k] = ∂L/∂a2[k] * act'(a2[k])
+  const delta2 = dL_da2.map((d,k) => d * actDeriv(a2[k], act));
+  // ∂L/∂W2[i][j] = a1[i] * δ₂[j]
+  const dW2 = W2.map((row,i) => row.map((_,j) => a1[i]*delta2[j]));
+  // ∂L/∂a1[i] = Σⱼ W2[i][j] * δ₂[j]
+  const dL_da1 = a1.map((_,i) => W2[i].reduce((s,wij,j)=>s+wij*delta2[j],0));
+
+  // === COUCHE 1 ===
+  // δ₁[k] = ∂L/∂z1[k] = ∂L/∂a1[k] * act'(a1[k])
+  const delta1 = dL_da1.map((d,k) => d * actDeriv(a1[k], act));
+  // ∂L/∂W1[i][j] = x[i] * δ₁[j]
+  const dW1 = W1.map((row,i) => row.map((_,j) => x[i]*delta1[j]));
+
+  return { dL_dyhat, sig_z3, delta3, dW3, dL_da2, delta2, dW2, dL_da1, delta1, dW1, lr };
+}
+
+function applyUpdates(w, bwd){
+  const {dW1,dW2,dW3,lr} = bwd;
+  for(let i=0;i<2;i++) for(let j=0;j<2;j++) w.W1[i][j] -= lr*dW1[i][j];
+  for(let i=0;i<2;i++) for(let j=0;j<2;j++) w.W2[i][j] -= lr*dW2[i][j];
+  for(let k=0;k<2;k++) w.W3[k] -= lr*dW3[k];
+}
+
+// ==========================================
+// RENDER FORWARD
+// ==========================================
+function renderForward(s){
+  const {x,y,z1,a1,z2,a2,z3,yhat,loss,w} = s;
+  const act = w.act;
+  const steps = [
+    {color:'#7c3aed',num:'F1',title:'Données & Architecture',body:bF1(s)},
+    {color:'#2563eb',num:'F2',title:'Couche 1 : z¹ = W¹ᵀx  &  a¹ = act(z¹)',body:bF2(s)},
+    {color:'#0d9488',num:'F3',title:'Couche 2 : z² = W²ᵀa¹  &  a² = act(z²)',body:bF3(s)},
+    {color:'#d97706',num:'F4',title:'Sortie   : z³ = W³ᵀa²  &  ŷ = σ(z³)',body:bF4(s)},
+    {color:'#f72585',num:'F5',title:`Perte L = ½(y−ŷ)² = ${N(loss)}`,body:bF5(s)},
+  ];
+  renderSteps('fwdDiv',steps,[0,1,2,3,4]);
+}
+
+function bF1(s){
+  const {x,y,w} = s;
+  return `<div class="mb"><span class="f">Réseau : 2 → 2 → 2 → 1</span>
+<span class="lb">Entrée   x = </span>[<span class="v">${x[0]}</span>, <span class="v">${x[1]}</span>]
+<span class="lb">Cible    y = </span><span class="v">${y}</span>
+<span class="lb">Activation couches cachées : </span><span class="f">${w.act}</span>  →  ${actFormula(w.act)}
+<span class="lb">Activation sortie          : </span><span class="f">sigmoid</span>  →  σ(z)=1/(1+e⁻ᶻ)
+<span class="lb">Fonction de perte          : </span><span class="f">L = ½(y−ŷ)²</span>  (dérivée: ŷ−y)
+</div>`;
+}
+
+function bF2(s){
+  const {x,z1,a1,w:{W1,act}} = s;
+  let t=`<div class="mb"><span class="f">z¹[j] = Σᵢ x[i]·W¹[i,j]   &   a¹[j] = ${act}(z¹[j])</span>
+<span class="lb">Formule : ${actFormula(act)}</span>
+
+<span class="lb">── Neurone caché h₁ (j=1) ──</span>
+  z¹[1] = x₁·W¹[1,1] + x₂·W¹[2,1]
+        = ${x[0]}×${W1[0][0]} + ${x[1]}×${W1[1][0]}
+        = ${N(x[0]*W1[0][0])} + ${N(x[1]*W1[1][0])}
+        = <span class="hi">${N(z1[0])}</span>
+  a¹[1] = ${act}(<span class="hi">${N(z1[0])}</span>) = <span class="v">${N(a1[0])}</span>
+
+<span class="lb">── Neurone caché h₂ (j=2) ──</span>
+  z¹[2] = x₁·W¹[1,2] + x₂·W¹[2,2]
+        = ${x[0]}×${W1[0][1]} + ${x[1]}×${W1[1][1]}
+        = ${N(x[0]*W1[0][1])} + ${N(x[1]*W1[1][1])}
+        = <span class="hi">${N(z1[1])}</span>
+  a¹[2] = ${act}(<span class="hi">${N(z1[1])}</span>) = <span class="v">${N(a1[1])}</span>
+</div>`;
+  return t;
+}
+
+function bF3(s){
+  const {a1,z2,a2,w:{W2,act}} = s;
+  return `<div class="mb"><span class="f">z²[j] = Σᵢ a¹[i]·W²[i,j]   &   a²[j] = ${act}(z²[j])</span>
+
+<span class="lb">── Neurone caché g₁ (j=1) ──</span>
+  z²[1] = a¹[1]·W²[1,1] + a¹[2]·W²[2,1]
+        = ${N(a1[0])}×${W2[0][0]} + ${N(a1[1])}×${W2[1][0]}
+        = ${N(a1[0]*W2[0][0])} + ${N(a1[1]*W2[1][0])}
+        = <span class="hi">${N(z2[0])}</span>
+  a²[1] = ${act}(<span class="hi">${N(z2[0])}</span>) = <span class="v">${N(a2[0])}</span>
+
+<span class="lb">── Neurone caché g₂ (j=2) ──</span>
+  z²[2] = a¹[1]·W²[1,2] + a¹[2]·W²[2,2]
+        = ${N(a1[0])}×${W2[0][1]} + ${N(a1[1])}×${W2[1][1]}
+        = ${N(a1[0]*W2[0][1])} + ${N(a1[1]*W2[1][1])}
+        = <span class="hi">${N(z2[1])}</span>
+  a²[2] = ${act}(<span class="hi">${N(z2[1])}</span>) = <span class="v">${N(a2[1])}</span>
+</div>`;
+}
+
+function bF4(s){
+  const {a2,z3,yhat,w:{W3}} = s;
+  return `<div class="mb"><span class="f">z³ = Σᵢ a²[i]·W³[i]   &   ŷ = σ(z³)</span>
+
+  z³ = a²[1]·W³[1] + a²[2]·W³[2]
+     = ${N(a2[0])}×${W3[0]} + ${N(a2[1])}×${W3[1]}
+     = ${N(a2[0]*W3[0])} + ${N(a2[1]*W3[1])}
+     = <span class="hi">${N(z3)}</span>
+
+  ŷ  = σ(${N(z3)}) = 1/(1+e^−${N(z3)})
+     = <span class="v">${N(yhat)}</span>
+</div>`;
+}
+
+function bF5(s){
+  const {y,yhat,loss} = s;
+  return `<div class="mb"><span class="f">L = ½(y − ŷ)²</span>
+
+  L = ½ × (${y} − ${N(yhat)})²
+    = ½ × (${N(y-yhat)})²
+    = ½ × ${N(Math.pow(y-yhat,2))}
+    = <span class="hi">${N(loss)}</span>
+
+<span class="lb">Plus L est proche de 0, meilleure est la prédiction.</span>
+<span class="lb">Qualité : ${loss<0.01?'<span class="ok">< 0.01 → Excellent 🎉</span>':loss<0.05?'<span class="v">< 0.05 → Bon</span>':'<span class="er">> 0.05 → À améliorer</span>'}</span>
+</div>`;
+}
+
+// ==========================================
+// RENDER BACKWARD
+// ==========================================
+function renderBackward(s, bwd){
+  const steps = [
+    {color:'#ef4444',num:'B1',title:'Vue d\'ensemble — Graphe de calcul & Règle de la chaîne',body:bB1(s,bwd)},
+    {color:'#f97316',num:'B2',title:'∂L/∂ŷ & δ³ — Gradient sortie',body:bB2(s,bwd)},
+    {color:'#eab308',num:'B3',title:'∂L/∂W³ — Gradients poids de sortie',body:bB3(s,bwd)},
+    {color:'#84cc16',num:'B4',title:'∂L/∂a² — Gradient retropropagé vers couche 2',body:bB4(s,bwd)},
+    {color:'#06d6a0',num:'B5',title:'δ² & ∂L/∂W² — Gradients couche 2',body:bB5(s,bwd)},
+    {color:'#4cc9f0',num:'B6',title:'∂L/∂a¹ — Gradient retropropagé vers couche 1',body:bB6(s,bwd)},
+    {color:'#7c3aed',num:'B7',title:'δ¹ & ∂L/∂W¹ — Gradients couche 1',body:bB7(s,bwd)},
+    {color:'#a78bfa',num:'B8',title:`Mise à jour  W ← W − η·∂L/∂W   (η=${bwd.lr})`,body:bB8(s,bwd)},
+  ];
+  renderSteps('bwdDiv',steps,[0,1,2,3,4,5,6,7]);
+}
+
+function bB1(s,bwd){
+  return `<div class="mb"><span class="f">Architecture : x → [W¹] → a¹ → [W²] → a² → [W³] → ŷ → L</span>
+
+<span class="lb">Règle de la chaîne (de droite à gauche) :</span>
+
+  <span class="gr">Sortie  :</span>  ∂L/∂ŷ → δ³=∂L/∂z³ → ∂L/∂W³  &  ∂L/∂a²
+  <span class="gr">Couche 2:</span>  δ²=∂L/∂z² → ∂L/∂W²  &  ∂L/∂a¹
+  <span class="gr">Couche 1:</span>  δ¹=∂L/∂z¹ → ∂L/∂W¹
+
+<span class="lb">Formules clés :</span>
+  <span class="gr">δ³</span> = (∂L/∂ŷ) · σ'(z³)     = (ŷ−y) · ŷ(1−ŷ)
+  <span class="gr">δ²[j]</span> = (∂L/∂a²[j]) · act'(z²[j])
+  <span class="gr">δ¹[j]</span> = (∂L/∂a¹[j]) · act'(z¹[j])
+
+  <span class="up">∂L/∂W³[k]   = a²[k] · δ³</span>
+  <span class="up">∂L/∂W²[i,j] = a¹[i] · δ²[j]</span>
+  <span class="up">∂L/∂W¹[i,j] = x[i]  · δ¹[j]</span>
+</div>`;
+}
+
+function bB2(s,bwd){
+  const {yhat,y} = s;
+  const {dL_dyhat,sig_z3,delta3} = bwd;
+  return `<div class="mb"><span class="f">∂L/∂ŷ = ŷ − y   (dérivée de L = ½(y−ŷ)²)</span>
+  ∂L/∂ŷ = ${N(yhat)} − ${y} = <span class="gr">${N(dL_dyhat)}</span>
+
+<span class="f">σ'(z³) = ŷ·(1−ŷ)   (dérivée du sigmoid de sortie)</span>
+  σ'(z³) = ${N(yhat)} × (1 − ${N(yhat)})
+         = <span class="v">${N(sig_z3)}</span>
+
+<span class="f">δ³ = ∂L/∂z³ = (∂L/∂ŷ) · σ'(z³)</span>
+  δ³ = <span class="gr">${N(dL_dyhat)}</span> × <span class="v">${N(sig_z3)}</span>
+     = <span class="hi">${N(delta3)}</span>
+</div>`;
+}
+
+function bB3(s,bwd){
+  const {a2} = s;
+  const {delta3,dW3} = bwd;
+  return `<div class="mb"><span class="f">∂L/∂W³[k] = a²[k] · δ³</span>
+
+  ∂L/∂W³[1] = a²[1] · δ³
+             = ${N(a2[0])} × ${N(delta3)}
+             = <span class="gr">${N(dW3[0])}</span>
+
+  ∂L/∂W³[2] = a²[2] · δ³
+             = ${N(a2[1])} × ${N(delta3)}
+             = <span class="gr">${N(dW3[1])}</span>
+</div>`;
+}
+
+function bB4(s,bwd){
+  const {w:{W3}} = s;
+  const {delta3,dL_da2} = bwd;
+  return `<div class="mb"><span class="f">∂L/∂a²[k] = W³[k] · δ³</span>
+<span class="lb">Le gradient "remonte" de la sortie vers la couche 2 via W³</span>
+
+  ∂L/∂a²[1] = W³[1] · δ³
+             = ${W3[0]} × ${N(delta3)}
+             = <span class="gr">${N(dL_da2[0])}</span>
+
+  ∂L/∂a²[2] = W³[2] · δ³
+             = ${W3[1]} × ${N(delta3)}
+             = <span class="gr">${N(dL_da2[1])}</span>
+</div>`;
+}
+
+function bB5(s,bwd){
+  const {a2,a1,w:{act,W2}} = s;
+  const {dL_da2,delta2,dW2} = bwd;
+  const atype = act;
+  return `<div class="mb"><span class="f">δ²[j] = (∂L/∂a²[j]) · act'(a²[j])</span>
+<span class="lb">act' = dérivée de ${atype} = ${atype==='sigmoid'?"a·(1−a)":atype==='tanh'?"1−a²":"1 si z>0"}</span>
+
+  δ²[1] = ${N(dL_da2[0])} × act'(${N(a2[0])})
+        = ${N(dL_da2[0])} × ${N(actDeriv(a2[0],atype))}
+        = <span class="hi">${N(delta2[0])}</span>
+
+  δ²[2] = ${N(dL_da2[1])} × act'(${N(a2[1])})
+        = ${N(dL_da2[1])} × ${N(actDeriv(a2[1],atype))}
+        = <span class="hi">${N(delta2[1])}</span>
+
+<span class="f">∂L/∂W²[i,j] = a¹[i] · δ²[j]</span>
+
+  ∂L/∂W²[1,1] = a¹[1]·δ²[1] = ${N(a1[0])}×${N(delta2[0])} = <span class="gr">${N(dW2[0][0])}</span>
+  ∂L/∂W²[1,2] = a¹[1]·δ²[2] = ${N(a1[0])}×${N(delta2[1])} = <span class="gr">${N(dW2[0][1])}</span>
+  ∂L/∂W²[2,1] = a¹[2]·δ²[1] = ${N(a1[1])}×${N(delta2[0])} = <span class="gr">${N(dW2[1][0])}</span>
+  ∂L/∂W²[2,2] = a¹[2]·δ²[2] = ${N(a1[1])}×${N(delta2[1])} = <span class="gr">${N(dW2[1][1])}</span>
+</div>`;
+}
+
+function bB6(s,bwd){
+  const {w:{W2}} = s;
+  const {delta2,dL_da1} = bwd;
+  return `<div class="mb"><span class="f">∂L/∂a¹[i] = Σⱼ W²[i,j] · δ²[j]</span>
+<span class="lb">Le gradient "remonte" de la couche 2 vers la couche 1 via W²</span>
+
+  ∂L/∂a¹[1] = W²[1,1]·δ²[1] + W²[1,2]·δ²[2]
+             = ${W2[0][0]}×${N(delta2[0])} + ${W2[0][1]}×${N(delta2[1])}
+             = ${N(W2[0][0]*delta2[0])} + ${N(W2[0][1]*delta2[1])}
+             = <span class="gr">${N(dL_da1[0])}</span>
+
+  ∂L/∂a¹[2] = W²[2,1]·δ²[1] + W²[2,2]·δ²[2]
+             = ${W2[1][0]}×${N(delta2[0])} + ${W2[1][1]}×${N(delta2[1])}
+             = ${N(W2[1][0]*delta2[0])} + ${N(W2[1][1]*delta2[1])}
+             = <span class="gr">${N(dL_da1[1])}</span>
+</div>`;
+}
+
+function bB7(s,bwd){
+  const {a1,x,w:{act}} = s;
+  const {dL_da1,delta1,dW1} = bwd;
+  const atype=act;
+  return `<div class="mb"><span class="f">δ¹[j] = (∂L/∂a¹[j]) · act'(a¹[j])</span>
+
+  δ¹[1] = ${N(dL_da1[0])} × act'(${N(a1[0])})
+        = ${N(dL_da1[0])} × ${N(actDeriv(a1[0],atype))}
+        = <span class="hi">${N(delta1[0])}</span>
+
+  δ¹[2] = ${N(dL_da1[1])} × act'(${N(a1[1])})
+        = ${N(dL_da1[1])} × ${N(actDeriv(a1[1],atype))}
+        = <span class="hi">${N(delta1[1])}</span>
+
+<span class="f">∂L/∂W¹[i,j] = x[i] · δ¹[j]</span>
+
+  ∂L/∂W¹[1,1] = x₁·δ¹[1] = ${x[0]}×${N(delta1[0])} = <span class="gr">${N(dW1[0][0])}</span>
+  ∂L/∂W¹[1,2] = x₁·δ¹[2] = ${x[0]}×${N(delta1[1])} = <span class="gr">${N(dW1[0][1])}</span>
+  ∂L/∂W¹[2,1] = x₂·δ¹[1] = ${x[1]}×${N(delta1[0])} = <span class="gr">${N(dW1[1][0])}</span>
+  ∂L/∂W¹[2,2] = x₂·δ¹[2] = ${x[1]}×${N(delta1[1])} = <span class="gr">${N(dW1[1][1])}</span>
+</div>`;
+}
+
+function bB8(s,bwd){
+  const {w:{W1,W2,W3}} = s;
+  const {dW1,dW2,dW3,lr} = bwd;
+  const ws = wSnap;
+  let t=`<div class="mb"><span class="f">W_new = W_old − η · ∂L/∂W   (η = ${lr})</span>
+<span class="lb">Couleurs : </span><span class="v">vert=avant</span>  <span class="gr">orange=gradient</span>  <span class="up">violet=après</span>
+
+<span class="lb">══ W³ (couche sortie) ══</span>`;
+  [0,1].forEach(k=>{
+    const bef=ws.W3[k], g=dW3[k], aft=bef-lr*g;
+    t+=`\n  W³[${k+1}] : <span class="v">${N(bef)}</span>  −  ${lr}×<span class="gr">(${N(g)})</span>  =  <span class="up">${N(aft)}</span>`;
+  });
+  t+=`\n\n<span class="lb">══ W² (couche 2) ══</span>`;
+  [[0,0],[0,1],[1,0],[1,1]].forEach(([i,j])=>{
+    const bef=ws.W2[i][j], g=dW2[i][j], aft=bef-lr*g;
+    t+=`\n  W²[${i+1},${j+1}] : <span class="v">${N(bef)}</span>  −  ${lr}×<span class="gr">(${N(g)})</span>  =  <span class="up">${N(aft)}</span>`;
+  });
+  t+=`\n\n<span class="lb">══ W¹ (couche 1) ══</span>`;
+  [[0,0],[0,1],[1,0],[1,1]].forEach(([i,j])=>{
+    const bef=ws.W1[i][j], g=dW1[i][j], aft=bef-lr*g;
+    t+=`\n  W¹[${i+1},${j+1}] : <span class="v">${N(bef)}</span>  −  ${lr}×<span class="gr">(${N(g)})</span>  =  <span class="up">${N(aft)}</span>`;
+  });
+  return t+'</div>';
+}
+
+// ==========================================
+// RESULTS
+// ==========================================
+function renderResults(s){
+  const {x,y,yhat,a1,a2,z1,z2,z3,loss} = s;
+  document.getElementById('resultsDiv').innerHTML=`
+    <table class="rt">
+      <tr><th>Variable</th><th>Valeur</th></tr>
+      <tr><td style="color:var(--blu)">Entrée x</td><td>[${x[0]}, ${x[1]}]</td></tr>
+      <tr><td>z¹</td><td>[${N(z1[0])}, ${N(z1[1])}]</td></tr>
+      <tr><td>a¹</td><td>[${N(a1[0])}, ${N(a1[1])}]</td></tr>
+      <tr><td>z²</td><td>[${N(z2[0])}, ${N(z2[1])}]</td></tr>
+      <tr><td>a²</td><td>[${N(a2[0])}, ${N(a2[1])}]</td></tr>
+      <tr><td>z³</td><td>${N(z3)}</td></tr>
+      <tr><td style="color:var(--grn)">ŷ (sortie)</td><td><strong>${N(yhat)}</strong></td></tr>
+      <tr><td>y (cible)</td><td>${y}</td></tr>
+      <tr><td style="color:var(--ylw)">Perte L</td><td><strong>${N(loss)}</strong></td></tr>
+      <tr><td>Erreur (y−ŷ)</td><td><span style="color:${Math.abs(y-yhat)<0.1?'var(--grn)':'var(--red)'}">${N(y-yhat)}</span></td></tr>
+    </table>`;
+}
+
+// ==========================================
+// WEIGHTS TABLE
+// ==========================================
+function renderWeightsTable(w, ws, bwd){
+  const {W1,W2,W3} = w;
+  const cell=(bef,aft)=>`<span class="v">${N(bef,5)}</span> → <span class="up">${N(aft,5)}</span> <span style="color:var(--mut);font-size:10px">(Δ${S(aft-bef,5)})</span>`;
+  document.getElementById('wDiv').innerHTML=`
+    <div class="wt">
+      <div class="wb">
+        <div class="wl">W¹ (entrée→cachée1)</div>
+        ${[[0,0],[0,1],[1,0],[1,1]].map(([i,j])=>`<div class="wr"><span style="color:var(--mut);font-size:10px;min-width:50px">W¹[${i+1},${j+1}]</span>${cell(ws.W1[i][j],W1[i][j])}</div>`).join('')}
+      </div>
+      <div class="wb">
+        <div class="wl">W² (cachée1→cachée2)</div>
+        ${[[0,0],[0,1],[1,0],[1,1]].map(([i,j])=>`<div class="wr"><span style="color:var(--mut);font-size:10px;min-width:50px">W²[${i+1},${j+1}]</span>${cell(ws.W2[i][j],W2[i][j])}</div>`).join('')}
+      </div>
+      <div class="wb">
+        <div class="wl">W³ (cachée2→sortie)</div>
+        ${[0,1].map(k=>`<div class="wr"><span style="color:var(--mut);font-size:10px;min-width:50px">W³[${k+1}]</span>${cell(ws.W3[k],W3[k])}</div>`).join('')}
+      </div>
+    </div>`;
+}
+
+// ==========================================
+// DRAW NETWORK — fidèle à l'image du cours
+// ==========================================
+function drawNetwork(s, bwd){
+  const cv = document.getElementById('netCanvas');
+  const ctx = cv.getContext('2d');
+  const W=cv.width, H=cv.height;
+  ctx.clearRect(0,0,W,H);
+
+  // Layout: 4 colonnes (entrée, cachée1, cachée2, sortie)
+  const cols = [60, 200, 370, 510];
+  const rows2 = [H*0.3, H*0.7];   // 2 neurones
+  const rowOut = H*0.5;            // 1 neurone sortie
+
+  // Node positions
+  const nodes = {
+    x1: {x:cols[0], y:rows2[0]},
+    x2: {x:cols[0], y:rows2[1]},
+    h1: {x:cols[1], y:rows2[0]},
+    h2: {x:cols[1], y:rows2[1]},
+    g1: {x:cols[2], y:rows2[0]},
+    g2: {x:cols[2], y:rows2[1]},
+    out:{x:cols[3], y:rowOut},
+  };
+
+  const R = 26;
+  const get = s ? s : null;
+
+  // Weights to display on edges
+  const w = get ? get.w : null;
+  const edges = w ? [
+    {from:'x1',to:'h1', label:w.W1[0][0], grad: bwd?bwd.dW1[0][0]:null},
+    {from:'x1',to:'h2', label:w.W1[0][1], grad: bwd?bwd.dW1[0][1]:null},
+    {from:'x2',to:'h1', label:w.W1[1][0], grad: bwd?bwd.dW1[1][0]:null},
+    {from:'x2',to:'h2', label:w.W1[1][1], grad: bwd?bwd.dW1[1][1]:null},
+    {from:'h1',to:'g1', label:w.W2[0][0], grad: bwd?bwd.dW2[0][0]:null},
+    {from:'h1',to:'g2', label:w.W2[0][1], grad: bwd?bwd.dW2[0][1]:null},
+    {from:'h2',to:'g1', label:w.W2[1][0], grad: bwd?bwd.dW2[1][0]:null},
+    {from:'h2',to:'g2', label:w.W2[1][1], grad: bwd?bwd.dW2[1][1]:null},
+    {from:'g1',to:'out',label:w.W3[0],    grad: bwd?bwd.dW3[0]:null},
+    {from:'g2',to:'out',label:w.W3[1],    grad: bwd?bwd.dW3[1]:null},
+  ] : [];
+
+  // Draw edges
+  edges.forEach(e=>{
+    const n1=nodes[e.from], n2=nodes[e.to];
+    const alpha=Math.min(Math.abs(e.label)*0.3+0.25, 0.9);
+    ctx.beginPath();
+    ctx.moveTo(n1.x+R, n1.y);
+    ctx.lineTo(n2.x-R, n2.y);
+    ctx.strokeStyle = e.label>=0?`rgba(6,214,160,${alpha})`:`rgba(247,37,133,${alpha})`;
+    ctx.lineWidth = Math.min(Math.abs(e.label)*1.0+1, 3.5);
+    ctx.stroke();
+
+    // Weight label on edge
+    const mx=(n1.x+n2.x)/2, my=(n1.y+n2.y)/2;
+    const offset = (e.from==='x1'&&e.to==='h2')||(e.from==='x2'&&e.to==='h1')||
+                   (e.from==='h1'&&e.to==='g2')||(e.from==='h2'&&e.to==='g1') ? 12 : -12;
+    ctx.fillStyle = e.label>=0?'#06d6a0':'#f72585';
+    ctx.font='bold 10px JetBrains Mono';
+    ctx.textAlign='center';
+    ctx.fillText(e.label.toFixed(1), mx, my+offset);
+
+    // Gradient label (if backward done)
+    if(e.grad!==null){
+      ctx.fillStyle='#f59e0b';
+      ctx.font='9px JetBrains Mono';
+      ctx.fillText('∂'+e.grad.toFixed(3), mx, my+offset+11);
+    }
+  });
+
+  // Layer labels
+  const layerLabels=[['Entrée','x'],['Cachée 1','W¹'],['Cachée 2','W²'],['Sortie','W³']];
+  cols.forEach((cx,i)=>{
+    ctx.fillStyle='#5a5a7a'; ctx.font='10px JetBrains Mono'; ctx.textAlign='center';
+    ctx.fillText(layerLabels[i][0], cx, 14);
+  });
+
+  // Draw nodes
+  const nodeStyle = {
+    x1:{c:'#7c3aed',label:'x₁',val:get?get.x[0]:null,shape:'rect'},
+    x2:{c:'#7c3aed',label:'x₂',val:get?get.x[1]:null,shape:'rect'},
+    h1:{c:'#06d6a0',label:'h₁',val:get?get.a1[0]:null,shape:'ellipse'},
+    h2:{c:'#06d6a0',label:'h₂',val:get?get.a1[1]:null,shape:'ellipse'},
+    g1:{c:'#4cc9f0',label:'g₁',val:get?get.a2[0]:null,shape:'ellipse'},
+    g2:{c:'#4cc9f0',label:'g₂',val:get?get.a2[1]:null,shape:'ellipse'},
+    out:{c:'#f72585',label:'ŷ', val:get?get.yhat:null,shape:'ellipse'},
+  };
+
+  Object.entries(nodes).forEach(([key,pos])=>{
+    const ns = nodeStyle[key];
+    const {x,y} = pos;
+    const c = ns.c;
+
+    // Glow
+    const gd=ctx.createRadialGradient(x,y,0,x,y,R*2);
+    gd.addColorStop(0,c+'35'); gd.addColorStop(1,'transparent');
+    ctx.beginPath(); ctx.arc(x,y,R*2,0,Math.PI*2); ctx.fillStyle=gd; ctx.fill();
+
+    if(ns.shape==='rect'){
+      // Rectangle pour les entrées (comme dans le cours)
+      ctx.beginPath();
+      ctx.roundRect(x-R, y-R*0.75, R*2, R*1.5, 6);
+      ctx.fillStyle='#13131c'; ctx.fill();
+      ctx.strokeStyle=c; ctx.lineWidth=2.5; ctx.stroke();
+    } else {
+      // Ellipse pour les neurones (comme dans le cours)
+      ctx.beginPath();
+      ctx.ellipse(x, y, R*1.25, R*0.75, 0, 0, Math.PI*2);
+      ctx.fillStyle='#13131c'; ctx.fill();
+      ctx.strokeStyle=c; ctx.lineWidth=2.5; ctx.stroke();
+    }
+
+    // Label
+    ctx.fillStyle='#e2e2f0'; ctx.font='bold 11px JetBrains Mono';
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText(ns.label, x, y);
+
+    // Value below
+    if(ns.val!==null){
+      ctx.fillStyle='#5a5a7a'; ctx.font='9px JetBrains Mono'; ctx.textBaseline='alphabetic';
+      ctx.fillText(ns.val.toFixed(3), x, y+R+12);
+    }
+  });
+
+  // Forward arrow at bottom
+  if(get){
+    const ax=120, ay=H-14, aw=200;
+    ctx.beginPath();
+    ctx.moveTo(ax,ay); ctx.lineTo(ax+aw,ay);
+    ctx.strokeStyle='#2563eb'; ctx.lineWidth=2; ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(ax+aw,ay); ctx.lineTo(ax+aw-8,ay-4); ctx.lineTo(ax+aw-8,ay+4); ctx.closePath();
+    ctx.fillStyle='#2563eb'; ctx.fill();
+    ctx.fillStyle='#2563eb'; ctx.font='10px JetBrains Mono'; ctx.textAlign='center';
+    ctx.fillText('propagation avant',ax+aw/2,ay-6);
+  }
+  if(bwd){
+    const ax=W-120, ay=H-14, aw=-200;
+    ctx.beginPath();
+    ctx.moveTo(ax,ay); ctx.lineTo(ax+aw,ay);
+    ctx.strokeStyle='#db2777'; ctx.lineWidth=2; ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(ax+aw,ay); ctx.lineTo(ax+aw+8,ay-4); ctx.lineTo(ax+aw+8,ay+4); ctx.closePath();
+    ctx.fillStyle='#db2777'; ctx.fill();
+    ctx.fillStyle='#db2777'; ctx.font='10px JetBrains Mono'; ctx.textAlign='center';
+    ctx.fillText('rétropropagation',ax+aw/2,ay-6);
+  }
+}
+
+// ==========================================
+// STEP RENDERER
+// ==========================================
+function renderSteps(cid,steps,openIds){
+  document.getElementById(cid).innerHTML=steps.map((s,i)=>`
+    <div class="sb">
+      <div class="sh" onclick="toggleStep('${cid}',${i})">
+        <div class="sn" style="background:${s.color}22;color:${s.color};border:1px solid ${s.color}44">${s.num}</div>
+        <div class="st">${s.title}</div>
+        <div class="sa" id="${cid}-a${i}">▶</div>
+      </div>
+      <div class="sc" id="${cid}-c${i}">${s.body}</div>
+    </div>`).join('');
+  openIds.forEach(i=>toggleStep(cid,i));
+}
+function toggleStep(cid,i){
+  const c=document.getElementById(`${cid}-c${i}`);
+  const a=document.getElementById(`${cid}-a${i}`);
+  c.classList.toggle('open'); a.classList.toggle('open',c.classList.contains('open'));
+}
+
+// ==========================================
+// RESET
+// ==========================================
+function resetAll(){
+  state=null; wSnap=null;
+  ['fwdDiv','bwdDiv','resultsDiv','wDiv'].forEach(id=>{
+    document.getElementById(id).innerHTML='<p style="color:var(--mut);font-size:11px">—</p>';
+  });
+  document.getElementById('statsRow').style.display='none';
+  drawNetwork(null);
+}
+
+// Initial draw
+window.onload=()=>{drawNetwork(null);};
+</script>
+</body>
+</html>
